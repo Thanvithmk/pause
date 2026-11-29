@@ -89,7 +89,7 @@ function AnalysisResults({ analysis, analyzing = false }) {
             This is separate from the Toxic-BERT scores.
           </p>
         )}
-        {analysis.rewrite?.status === "unavailable" && (
+        {decision === "REWRITE" && analysis.rewrite?.status === "unavailable" && (
           <p className="mt-2 text-xs text-slate-500">
             {analysis.rewrite.error || "Rewrite generation is temporarily unavailable."}
           </p>

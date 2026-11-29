@@ -133,8 +133,13 @@ class IntegrationFlowTests(unittest.TestCase):
             .one()
         )
         self.assertEqual(feedback.user_response, "accepted")
-        stats = learner.update_ril_statistics(self.data["user"].user_id)
-        self.assertEqual(stats["REWRITE_eff"], 1.0)
+        sent_original = learner.update_ril_statistics(self.data["user"].user_id)
+        self.assertEqual(sent_original["REWRITE_eff"], 0.0)
+        learner.record_intervention_outcome(
+            message.message_id, "REWRITE", "edited", "positive"
+        )
+        heeded = learner.update_ril_statistics(self.data["user"].user_id)
+        self.assertEqual(heeded["REWRITE_eff"], 1.0)
 
     def test_behavioral_profile_update_from_history(self):
         from modules.behavior_profile import BehaviorProfileManager

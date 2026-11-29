@@ -101,7 +101,9 @@ function Chat({ user }) {
       suggested_text: suggestion || null,
       rewrite: suggestion
         ? { suggested_text: suggestion, status: "ready", available: true }
-        : { suggested_text: null, status: "unavailable", available: false },
+        : risk.decision === "REWRITE"
+          ? { suggested_text: null, status: "unavailable", available: false }
+          : { suggested_text: null, status: "not_required", available: false },
     });
     setFlowState(flowFromDecision(risk.decision));
   }
@@ -195,10 +197,7 @@ function Chat({ user }) {
       }
     }
     poll();
-    const timer = setInterval(() => {
-      setRemainingSeconds((value) => Math.max(0, value - 1));
-      poll();
-    }, 1000);
+    const timer = setInterval(poll, 1000);
     return () => {
       cancelled = true;
       clearInterval(timer);
@@ -336,6 +335,10 @@ function Chat({ user }) {
       return;
     }
     if (flowState === FLOW.DELAYED_SEND) {
+      if (text.trim() === analyzedTextRef.current) {
+        setError("The pause is over. Edit the message, then send it again.");
+        return;
+      }
       const result = await runAnalyze();
       if (!result) {
         return;
@@ -362,11 +365,16 @@ function Chat({ user }) {
   }
 
   const delayStillRunning = flowState === FLOW.DELAYED_SEND && remainingSeconds !== 0;
+  const pauseFinishedUnchanged =
+    flowState === FLOW.DELAYED_SEND &&
+    remainingSeconds === 0 &&
+    text.trim() === analyzedTextRef.current;
   const showSendButton = flowState !== FLOW.DELAYED_SEND || remainingSeconds === 0;
   const sendDisabled =
     flowState === FLOW.ANALYZING ||
     flowState === FLOW.SENDING ||
     delayStillRunning ||
+    pauseFinishedUnchanged ||
     flowState === FLOW.REWRITE_REQUIRED ||
     !text.trim();
 
@@ -555,6 +563,13 @@ function Chat({ user }) {
                 Keep Original
               </button>
             </div>
+          </div>
+        )}
+
+        {flowState === FLOW.DELAYED_SEND && remainingSeconds === 0 && (
+          <div className="rounded-3xl border border-[#e4defe] bg-[#f7f5ff] p-5 text-sm text-slate-600">
+            <p className="font-semibold text-[#5b4dff]">The pause is over</p>
+            <p className="mt-2">Edit the message, then send it again so Pause can check the new wording. The original text stays unsent.</p>
           </div>
         )}
 

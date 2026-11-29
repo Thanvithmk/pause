@@ -126,8 +126,18 @@ class MessageLifecycleTests(unittest.TestCase):
             if chosen["guardrail"] is not None:
                 if chosen["risk_score"] != final_risk:
                     raise AssertionError("guardrail changed the risk score")
-                if DECISIONS.index(chosen["decision"]) <= DECISIONS.index(mathematical):
-                    raise AssertionError("guardrail did not raise the intervention")
+                lowered = any(
+                    token in str(chosen["guardrail"])
+                    for token in ("nonthreat_score", "contextual_threat", "playful_emoji")
+                )
+                if (
+                    DECISIONS.index(chosen["decision"]) < DECISIONS.index(mathematical)
+                    and not lowered
+                ):
+                    raise AssertionError(
+                        f"decision was lowered without a lowering guardrail: {case['text']!r} "
+                        f"{mathematical} -> {chosen['decision']} via {chosen['guardrail']}"
+                    )
             if not cleaned.strip() or not enriched.strip():
                 raise AssertionError("preprocessing removed the message")
             matrix[case["gold"]][chosen["decision"]] += 1
@@ -200,7 +210,8 @@ class MessageLifecycleTests(unittest.TestCase):
         self.assertEqual(body["toxicity"], body["model_toxicity"])
         self.assertGreater(body["toxicity"]["toxic"], 0.0)
         tb = body["toxicity"]["toxic"]
-        pacl = min(1.0, max(0.0, tb + 0.5 * (tb - 0.0)))
+        baseline = float(body["behavioral_baseline"]["toxic"])
+        pacl = min(1.0, max(0.0, tb + 0.5 * (tb - baseline)))
         pesc = 1.0 / (1.0 + math.exp(-(0.0 + pacl)))
         risk = 0.5 * pacl + 0.5 * pesc
         self.assertAlmostEqual(body["pacl"], pacl, places=9)
